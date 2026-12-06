@@ -4,7 +4,15 @@ A Discord bot for organizing Secret Santa gift exchanges within a server. Member
 
 ## Setup
 
-**Prerequisites**: Python 3.11+, a Discord bot token with the `message content`, `members`, and `guild scheduled events` intents enabled.
+**Prerequisites**: Python 3.11+, a Discord bot token with the **Server Members** and **Message Content** privileged intents enabled (Developer Portal → Bot). The guild scheduled events intent is not privileged and is enabled in code.
+
+**Inviting the bot**: In the Developer Portal → OAuth2 → URL Generator, select the `bot` scope with permissions integer `17601044483072` (View Channels, Send Messages, Read Message History, Manage Roles, Manage Events, Create Events), or use:
+
+```
+https://discord.com/oauth2/authorize?client_id=YOUR_CLIENT_ID&scope=bot&permissions=17601044483072
+```
+
+The bot's role must be above the "Secret Santa" role in the server's role list.
 
 1. Clone the repo and install dependencies:
    ```bash
