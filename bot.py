@@ -35,7 +35,7 @@ class Kwampus(commands.Bot):
             return
         if isinstance(error, commands.MaxConcurrencyReached):
             await ctx.send(
-                "That command is already running, please wait for it to finish."
+                "That command is already running. Please wait for it to finish."
             )
         elif isinstance(error, commands.NoPrivateMessage):
             await ctx.send("This command can only be used in a server.")

@@ -136,12 +136,12 @@ class GenerateTest(unittest.IsolatedAsyncioTestCase):
     async def test_requires_two_santas(self):
         for santas in ([], self.make_santas(1)):
             channel, dms = await self.run_generate(santas)
-            self.assertIn("less than 2", channel)
+            self.assertIn("At least 2 santas", channel)
             self.assertEqual(dms, {})
 
     async def test_owner_only(self):
         channel, dms = await self.run_generate(self.make_santas(3), author_id=2)
-        self.assertEqual(channel, "Generation can only be initiated by the server owner!")
+        self.assertEqual(channel, "Only the server owner can generate assignments.")
         self.assertEqual(dms, {})
 
 
@@ -162,7 +162,7 @@ class ChecksTest(unittest.IsolatedAsyncioTestCase):
         cog = await make_cog(bot)
         ctx = make_ctx(cog.setdate, author_id=2)
         await invoke(bot, cog.setdate, ctx)
-        self.assertEqual(sent(ctx), "Date can only be set by the server owner!")
+        self.assertEqual(sent(ctx), "Only the server owner can set the date.")
 
 
 class SetDateTest(unittest.IsolatedAsyncioTestCase):
@@ -176,7 +176,7 @@ class SetDateTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_non_numeric_date_is_explained(self):
         message = await self.run_setdate(date="12/xx/2999/18/00")
-        self.assertIn("Each part must be a number", message)
+        self.assertIn("each part must be a number", message)
         self.assertNotIn("invalid literal", message)
 
     async def test_missing_permission_is_explained(self):
@@ -191,7 +191,7 @@ class SetDateTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_success(self):
         message = await self.run_setdate()
-        self.assertIn("has been scheduled", message)
+        self.assertIn("is scheduled for", message)
 
 
 class AllowedMentionsTest(unittest.TestCase):
