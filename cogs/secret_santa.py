@@ -78,7 +78,7 @@ class SecretSanta(commands.Cog):
         except discord.Forbidden:
             await ctx.send(ROLE_PERMISSION_ERROR)
         else:
-            await ctx.send(f"<@{author.id}> joined Secret Santa! :santa:")
+            await ctx.send(f"🎅 <@{author.id}> joined Secret Santa!")
 
     @commands.command()
     async def leave(self, ctx: commands.Context):
@@ -159,7 +159,7 @@ class SecretSanta(commands.Cog):
         try:
             event = await guild.create_scheduled_event(
                 name="Secret Santa",
-                description=":christmas_tree: Prepare to exchange gifts amongst your fellow santas! :santa:",
+                description="🎄 Get ready to exchange gifts with your fellow santas!",
                 start_time=scheduled_time,
                 end_time=scheduled_time + timedelta(hours=2),
                 privacy_level=discord.PrivacyLevel.guild_only,
@@ -179,8 +179,8 @@ class SecretSanta(commands.Cog):
         # Discord shows these timestamps in each reader's own timezone
         timestamp = int(scheduled_time.timestamp())
         await ctx.send(
-            f":christmas_tree: Secret Santa is scheduled for <t:{timestamp}:F> "
-            f"(<t:{timestamp}:R>) at {location}!\n{event.url}"
+            f"🎄 Secret Santa is on <t:{timestamp}:F> (<t:{timestamp}:R>) "
+            f"at **{escape_markdown(location)}**!\n{event.url}"
         )
 
     @commands.command(name="list")
@@ -189,13 +189,13 @@ class SecretSanta(commands.Cog):
 
         santas = get_santas(require_guild(ctx))
         if santas:
-            lines = ["# :santa: Secret Santa List :scroll:"]
+            lines = ["## 🎅 Secret Santa List"]
             for santa in santas:
                 lines.append(
-                    f"* {escape_markdown(santa.display_name)} (*{escape_markdown(santa.name)}*)"
+                    f"* {escape_markdown(santa.display_name)} (@{escape_markdown(santa.name)})"
                 )
             count = len(santas)
-            lines.append(f"{count} santa{'' if count == 1 else 's'} in total!")
+            lines.append(f"-# {count} santa{'' if count == 1 else 's'} in total")
             await send_lines(ctx, lines)
         else:
             await ctx.send("No one has joined Secret Santa yet. Use `!join` to join.")
@@ -208,7 +208,7 @@ class SecretSanta(commands.Cog):
 
         guild = require_guild(ctx)
         # Members may share several servers with the bot, so name this one
-        server = f"**{escape_markdown(guild.name)}**"
+        server = escape_markdown(guild.name)
         santas = get_santas(guild)
         if len(santas) < 2:
             await ctx.send("At least 2 santas are needed to generate assignments.")
@@ -216,7 +216,7 @@ class SecretSanta(commands.Cog):
 
         pairs = assign_pairs(santas)
         await ctx.send(
-            f":christmas_tree: Generating assignments for {len(pairs)} santas... :christmas_tree:"
+            f"🎄 Generating assignments for {len(pairs)} santas..."
         )
 
         # Make sure everyone can receive DMs before sending any assignments
@@ -226,8 +226,7 @@ class SecretSanta(commands.Cog):
             try:
                 dm = await self.bot.create_dm(santa)
                 await dm.send(
-                    f":christmas_tree: Generating Secret Santa assignments in {server}... "
-                    ":christmas_tree:"
+                    f"🎄 Generating Secret Santa assignments in {server}..."
                 )
             except discord.HTTPException:
                 cannot_send.append(santa)
@@ -252,8 +251,9 @@ class SecretSanta(commands.Cog):
         for santa, dm, assigned_to in can_send:
             try:
                 await dm.send(
-                    f":christmas_tree: You are **{escape_markdown(assigned_to.display_name)}**'s "
-                    f"(*{escape_markdown(assigned_to.name)}*) Secret Santa in {server}! :star:"
+                    "## 🎁 Your Secret Santa match\n"
+                    f"You're getting a gift for **{escape_markdown(assigned_to.display_name)}** "
+                    f"(@{escape_markdown(assigned_to.name)}) in {server}!"
                 )
             except discord.HTTPException:
                 failed.append(santa)
@@ -270,7 +270,7 @@ class SecretSanta(commands.Cog):
             await send_lines(ctx, lines)
         else:
             await ctx.send(
-                "# :christmas_tree: Secret Santa generation complete! Check your DMs! :christmas_tree:"
+                "## 🎄 Assignments sent! Check your DMs."
             )
 
 

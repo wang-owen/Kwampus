@@ -105,13 +105,13 @@ class GenerateTest(unittest.IsolatedAsyncioTestCase):
     async def test_success_sends_everyone_an_assignment(self):
         santas = self.make_santas(5)
         channel, dms = await self.run_generate(santas)
-        self.assertIn("generation complete", channel)
+        self.assertIn("Assignments sent", channel)
         receivers = []
         for santa in santas:
             texts = self.dm_texts(dms[santa.id])
             self.assertEqual(len(texts), 2)
             self.assertNotIn(santa.display_name, texts[1])
-            self.assertIn(f"**{GUILD_NAME}**", texts[1])
+            self.assertIn(GUILD_NAME, texts[1])
             receivers += [s.id for s in santas if f"**{s.display_name}**" in texts[1]]
         self.assertCountEqual(receivers, [s.id for s in santas])
 
@@ -121,7 +121,7 @@ class GenerateTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(f"<@{santas[2].id}>", channel)
         self.assertNotIn("complete", channel)
         for dm in dms.values():
-            self.assertFalse(any("You are" in t for t in self.dm_texts(dm)))
+            self.assertFalse(any("gift for" in t for t in self.dm_texts(dm)))
 
     async def test_assignment_failure_is_reported(self):
         santas = self.make_santas(4)
@@ -191,7 +191,7 @@ class SetDateTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_success(self):
         message = await self.run_setdate()
-        self.assertIn("is scheduled for", message)
+        self.assertIn("Secret Santa is on", message)
 
 
 class AllowedMentionsTest(unittest.TestCase):
