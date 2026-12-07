@@ -1,52 +1,57 @@
 # Kwampus
 
-A Discord bot for organizing Secret Santa gift exchanges within a server. Members can opt in or out, and the server owner can schedule an event and randomly assign gift-giving pairings via DM.
+A Discord bot for Secret Santa gift exchanges. Members opt in, and the server owner schedules the event and DMs everyone their match.
 
 ## Setup
 
-**Prerequisites**: Python 3.15+, a Discord bot token with the **Server Members** and **Message Content** privileged intents enabled (Developer Portal → Bot). The guild scheduled events intent is not privileged and is enabled in code.
+Requires Python 3.15+.
 
-**Inviting the bot**: In the Developer Portal → OAuth2 → URL Generator, select the `bot` scope with permissions integer `17601044483072` (View Channels, Send Messages, Read Message History, Manage Roles, Manage Events, Create Events), or use:
-
-```
-https://discord.com/oauth2/authorize?client_id=YOUR_CLIENT_ID&scope=bot&permissions=17601044483072
-```
-
-The bot's role must be above the "Secret Santa" role in the server's role list.
-
-1. Clone the repo and install dependencies:
+1. In the Discord Developer Portal, enable the bot's **Server Members** and **Message Content** intents.
+2. Invite the bot (View Channels, Send Messages, Read Message History, Manage Roles, Manage Events, Create Events):
+   ```
+   https://discord.com/oauth2/authorize?client_id=YOUR_CLIENT_ID&scope=bot&permissions=17601044483072
+   ```
+   Its role must be above the "Secret Santa" role.
+3. Install dependencies:
    ```bash
    pip install -r requirements.txt
    ```
-
-2. Create a `.env` file in the project root:
+4. Create `.env` (never commit it):
    ```
    TOKEN=your_discord_bot_token_here
    ```
-
-3. Run the bot:
+5. Run:
    ```bash
    python main.py
    ```
 
-> **Note**: Never commit your `.env` file or share your bot token publicly.
+Run tests with `python -m unittest`.
 
 ## Commands
 
-| Command | Description | Who can use |
-|---------|-------------|-------------|
-| `!join` | Opt into Secret Santa (assigns the "Secret Santa" role) | Anyone |
-| `!leave` | Opt out of Secret Santa (removes the "Secret Santa" role) | Anyone |
-| `!list` | Show all current Secret Santa participants | Anyone |
-| `!setdate <mm/dd/yyyy/hh/mm> <location>` | Schedule a Secret Santa event at the given date and location | Server owner only |
-| `!generate` | Randomly assign pairings and notify each participant via DM | Server owner only |
-| `!ping` | Check if the bot is responsive | Anyone |
+| Command | Description |
+|---------|-------------|
+| `!join`, `!leave` | Join or leave Secret Santa |
+| `!list` | List participants |
+| `!setdate <mm/dd/yyyy/hh/mm> <timezone> <location>` | Schedule the event (owner only) |
+| `!generate` | Assign pairs and DM everyone their match (owner only) |
+| `!ping`, `!pong` | Check the bot is responding |
 
-### Example usage
+`<timezone>` is ET, CT, MT, PT, AKT, HT, UTC, or an IANA name like `Europe/London`. Daylight saving is handled automatically.
 
 ```
-!setdate 12/24/2025/18/00 123 Main St, Springfield
-!generate
+!setdate 12/24/2026/18/00 ET 123 Main St, Springfield
 ```
 
-`!generate` shuffles all enrolled participants and sends each one a private DM revealing who they are gifting to. If any participant has DMs disabled, the generation is aborted and the server is notified.
+If anyone has DMs disabled, `!generate` stops before sending any assignments.
+
+## Structure
+
+```
+main.py               entry point
+bot.py                bot setup and error handling
+santa.py              pairing, timezone, and message helpers
+cogs/general.py       !ping, !pong
+cogs/secret_santa.py  Secret Santa commands
+tests/
+```
