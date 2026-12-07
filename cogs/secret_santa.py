@@ -11,6 +11,10 @@ from discord.utils import escape_markdown
 from santa import assign_pairs, parse_timezone, split_message
 
 ROLE_NAME = "Secret Santa"
+ROLE_PERMISSION_ERROR = (
+    f'I can\'t manage the "{ROLE_NAME}" role. Make sure I have Manage Roles '
+    "and my role is above it."
+)
 
 
 def require_guild(ctx: commands.Context) -> discord.Guild:
@@ -59,7 +63,7 @@ class SecretSanta(commands.Cog):
                     name=ROLE_NAME, colour=discord.Colour.magenta(), mentionable=True
                 )
             except discord.Forbidden:
-                await ctx.send("I do not have permissions to manage roles!")
+                await ctx.send(ROLE_PERMISSION_ERROR)
                 return
 
         author = ctx.author
@@ -72,7 +76,7 @@ class SecretSanta(commands.Cog):
         try:
             await author.add_roles(role)
         except discord.Forbidden:
-            await ctx.send("I do not have permissions to manage roles!")
+            await ctx.send(ROLE_PERMISSION_ERROR)
         else:
             await ctx.send(f'"{ROLE_NAME}" role given to <@{author.id}>.')
 
@@ -93,7 +97,7 @@ class SecretSanta(commands.Cog):
         try:
             await author.remove_roles(role)
         except discord.Forbidden:
-            await ctx.send("I do not have permissions to manage roles!")
+            await ctx.send(ROLE_PERMISSION_ERROR)
         else:
             await ctx.send(f'"{ROLE_NAME}" role removed from <@{author.id}>.')
 
@@ -117,7 +121,10 @@ class SecretSanta(commands.Cog):
 
         try:
             # mm/dd/yyyy/hh/mm
-            date_parts = [int(part) for part in date.split("/")]
+            try:
+                date_parts = [int(part) for part in date.split("/")]
+            except ValueError:
+                raise ValueError("Each part must be a number") from None
             if len(date_parts) != 5:
                 raise ValueError("Invalid date format")
 
@@ -139,10 +146,15 @@ class SecretSanta(commands.Cog):
                 tzinfo=tz,
             )
 
-            if scheduled_time <= datetime.now(tz):
-                await ctx.send("The scheduled date must be in the future!")
-                return
+        except ValueError as e:
+            await ctx.send(f"Invalid date: {date}. Use mm/dd/yyyy/hh/mm. {e}")
+            return
 
+        if scheduled_time <= datetime.now(tz):
+            await ctx.send("The scheduled date must be in the future!")
+            return
+
+        try:
             event = await guild.create_scheduled_event(
                 name="Secret Santa",
                 description=":christmas_tree: Prepare to exchange gifts amongst your fellow secret santas! :santa:",
@@ -152,14 +164,20 @@ class SecretSanta(commands.Cog):
                 entity_type=discord.EntityType.external,
                 location=location,
             )
+        except discord.Forbidden:
+            await ctx.send("I need the Manage Events permission to schedule the event.")
+            return
+        except discord.HTTPException:
             await ctx.send(
-                f"Secret Santa event has been scheduled for {scheduled_time.strftime('%B %d, %Y at %I:%M %p %Z')} "
-                f"(<t:{int(scheduled_time.timestamp())}:F> your time) at {location}!\n {event.url}"
+                "Couldn't create the event. Check the location is 100 characters "
+                "or fewer."
             )
-        except ValueError as e:
-            await ctx.send(f"Invalid date format: {date}. Use mm/dd/yyyy/hh/mm. {e}")
-        except Exception as e:
-            await ctx.send(f"An error occurred while scheduling the event: {e}")
+            return
+
+        await ctx.send(
+            f"Secret Santa event has been scheduled for {scheduled_time.strftime('%B %d, %Y at %I:%M %p %Z')} "
+            f"(<t:{int(scheduled_time.timestamp())}:F> your time) at {location}!\n{event.url}"
+        )
 
     @commands.command(name="list")
     async def list_santas(self, ctx: commands.Context):
@@ -179,10 +197,14 @@ class SecretSanta(commands.Cog):
 
     @commands.command()
     @server_owner_only("Generation can only be initiated by the server owner!")
+    @commands.max_concurrency(1, per=commands.BucketType.guild)
     async def generate(self, ctx: commands.Context):
         """Assign Secret Santas and DM everyone their match"""
 
-        santas = get_santas(require_guild(ctx))
+        guild = require_guild(ctx)
+        # Members may share several servers with the bot, so name this one
+        server = f"**{escape_markdown(guild.name)}**"
+        santas = get_santas(guild)
         if len(santas) < 2:
             await ctx.send("Cannot generate Secret Santa with less than 2 members.")
             return
@@ -199,7 +221,8 @@ class SecretSanta(commands.Cog):
             try:
                 dm = await self.bot.create_dm(santa)
                 await dm.send(
-                    ":christmas_tree: Generating Secret Santas... :christmas_tree:"
+                    f":christmas_tree: Generating Secret Santas in {server}... "
+                    ":christmas_tree:"
                 )
             except discord.HTTPException:
                 cannot_send.append(santa)
@@ -210,11 +233,12 @@ class SecretSanta(commands.Cog):
             for _, dm, _ in can_send:
                 with suppress(discord.HTTPException):
                     await dm.send(
-                        "Oh no! Some users have DM's off. Generation has stopped."
+                        f"Oh no! Some users in {server} have DMs off. "
+                        "Generation has stopped."
                     )
             lines = [":exclamation: ERROR: I can't DM the following users!"]
             lines += [f"* <@{user.id}>" for user in cannot_send]
-            lines.append("Please make sure you have enabled DM's from server members!")
+            lines.append("Please make sure you have enabled DMs from server members!")
             await send_lines(ctx, lines)
             return
 
@@ -224,7 +248,7 @@ class SecretSanta(commands.Cog):
             try:
                 await dm.send(
                     f":christmas_tree: You are **{escape_markdown(assigned_to.display_name)}**'s "
-                    f"(*{escape_markdown(assigned_to.name)}*) secret santa! :star:"
+                    f"(*{escape_markdown(assigned_to.name)}*) secret santa in {server}! :star:"
                 )
             except discord.HTTPException:
                 failed.append(santa)
@@ -242,7 +266,7 @@ class SecretSanta(commands.Cog):
             await send_lines(ctx, lines)
         else:
             await ctx.send(
-                "# :christmas_tree: Secret Santa generation complete! Check your DM's! :christmas_tree:"
+                "# :christmas_tree: Secret Santa generation complete! Check your DMs! :christmas_tree:"
             )
 
 

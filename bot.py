@@ -13,7 +13,13 @@ class Kwampus(commands.Bot):
         intents = discord.Intents.default()
         intents.message_content = True
         intents.members = True
-        super().__init__(COMMAND_PREFIX, intents=intents)
+        # Never ping @everyone or roles, even when user input is echoed back
+        allowed_mentions = discord.AllowedMentions(
+            everyone=False, roles=False, users=True, replied_user=False
+        )
+        super().__init__(
+            COMMAND_PREFIX, intents=intents, allowed_mentions=allowed_mentions
+        )
 
     async def setup_hook(self):
         for extension in EXTENSIONS:
@@ -27,7 +33,11 @@ class Kwampus(commands.Bot):
     ):
         if isinstance(error, commands.CommandNotFound):
             return
-        if isinstance(error, commands.NoPrivateMessage):
+        if isinstance(error, commands.MaxConcurrencyReached):
+            await ctx.send(
+                "That command is already running, please wait for it to finish."
+            )
+        elif isinstance(error, commands.NoPrivateMessage):
             await ctx.send("This command can only be used in a server.")
         elif isinstance(error, commands.CheckFailure):
             await ctx.send(str(error))

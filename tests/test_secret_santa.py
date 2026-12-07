@@ -10,6 +10,7 @@ from cogs import secret_santa
 from cogs.secret_santa import SecretSanta
 
 OWNER_ID = 1
+GUILD_NAME = "North Pole"
 
 
 def http_error():
@@ -26,6 +27,7 @@ def make_ctx(command=None, author_id=OWNER_ID, in_guild=True):
     ctx.bot.can_run = AsyncMock(return_value=True)  # no global checks
     if in_guild:
         ctx.guild.owner_id = OWNER_ID
+        ctx.guild.name = GUILD_NAME
     else:
         ctx.guild = None
     return ctx
@@ -109,6 +111,7 @@ class GenerateTest(unittest.IsolatedAsyncioTestCase):
             texts = self.dm_texts(dms[santa.id])
             self.assertEqual(len(texts), 2)
             self.assertNotIn(santa.display_name, texts[1])
+            self.assertIn(f"**{GUILD_NAME}**", texts[1])
             receivers += [s.id for s in santas if f"**{s.display_name}**" in texts[1]]
         self.assertCountEqual(receivers, [s.id for s in santas])
 
@@ -118,7 +121,7 @@ class GenerateTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn(f"<@{santas[2].id}>", channel)
         self.assertNotIn("complete", channel)
         for dm in dms.values():
-            self.assertFalse(any("secret santa!" in t for t in self.dm_texts(dm)))
+            self.assertFalse(any("You are" in t for t in self.dm_texts(dm)))
 
     async def test_assignment_failure_is_reported(self):
         santas = self.make_santas(4)
@@ -162,6 +165,43 @@ class ChecksTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sent(ctx), "Date can only be set by the server owner!")
 
 
+class SetDateTest(unittest.IsolatedAsyncioTestCase):
+    async def run_setdate(self, date="12/25/2999/18/00", create_error=None):
+        bot = Kwampus()
+        cog = await make_cog(bot)
+        ctx = make_ctx(cog.setdate)
+        ctx.guild.create_scheduled_event = AsyncMock(side_effect=create_error)
+        await cog.setdate(ctx, date, "ET", location="@everyone party")
+        return sent(ctx)
+
+    async def test_non_numeric_date_is_explained(self):
+        message = await self.run_setdate(date="12/xx/2999/18/00")
+        self.assertIn("Each part must be a number", message)
+        self.assertNotIn("invalid literal", message)
+
+    async def test_missing_permission_is_explained(self):
+        error = discord.Forbidden(MagicMock(status=403, reason="Forbidden"), "error")
+        message = await self.run_setdate(create_error=error)
+        self.assertEqual(message, "I need the Manage Events permission to schedule the event.")
+
+    async def test_rejected_event_hides_raw_error(self):
+        message = await self.run_setdate(create_error=http_error())
+        self.assertIn("Couldn't create the event", message)
+        self.assertNotIn("403", message)
+
+    async def test_success(self):
+        message = await self.run_setdate()
+        self.assertIn("has been scheduled", message)
+
+
+class AllowedMentionsTest(unittest.TestCase):
+    def test_never_pings_everyone_or_roles(self):
+        mentions = Kwampus().allowed_mentions
+        self.assertFalse(mentions.everyone)
+        self.assertFalse(mentions.roles)
+        self.assertTrue(mentions.users)
+
+
 class CommandErrorTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.bot = Kwampus()
@@ -182,6 +222,12 @@ class CommandErrorTest(unittest.IsolatedAsyncioTestCase):
         with self.assertLogs("discord.ext.commands.bot", level="ERROR"):
             await self.bot.on_command_error(ctx, error)
         self.assertIn("Something went wrong", sent(ctx))
+
+    async def test_concurrent_run_is_explained(self):
+        ctx = make_ctx(self.cog.generate)
+        error = commands.MaxConcurrencyReached(1, commands.BucketType.guild)
+        await self.bot.on_command_error(ctx, error)
+        self.assertIn("already running", sent(ctx))
 
     async def test_unknown_command_is_ignored(self):
         ctx = make_ctx()
