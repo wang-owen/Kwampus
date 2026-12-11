@@ -3,13 +3,15 @@
 import discord
 from discord.ext import commands
 
+from wishlist import WishlistStore
+
 COMMAND_PREFIX = "!"
 
-EXTENSIONS = ("cogs.general", "cogs.secret_santa")
+EXTENSIONS = ("cogs.general", "cogs.secret_santa", "cogs.wishlist")
 
 
 class Kwampus(commands.Bot):
-    def __init__(self):
+    def __init__(self, db_path: str = ":memory:"):
         intents = discord.Intents.default()
         intents.message_content = True
         intents.members = True
@@ -20,10 +22,15 @@ class Kwampus(commands.Bot):
         super().__init__(
             COMMAND_PREFIX, intents=intents, allowed_mentions=allowed_mentions
         )
+        self.wishlists = WishlistStore(db_path)
 
     async def setup_hook(self):
         for extension in EXTENSIONS:
             await self.load_extension(extension)
+
+    async def close(self):
+        await super().close()
+        self.wishlists.close()
 
     async def on_ready(self):
         print(f"We have logged in as {self.user}")

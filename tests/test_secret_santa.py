@@ -59,7 +59,17 @@ class BotSetupTest(unittest.IsolatedAsyncioTestCase):
         await bot.setup_hook()
         self.assertEqual(
             sorted(c.name for c in bot.commands),
-            ["generate", "help", "join", "leave", "list", "ping", "pong", "setdate"],
+            [
+                "generate",
+                "help",
+                "join",
+                "leave",
+                "list",
+                "ping",
+                "pong",
+                "setdate",
+                "wishlist",
+            ],
         )
 
 
@@ -79,7 +89,7 @@ class GenerateTest(unittest.IsolatedAsyncioTestCase):
             dm = MagicMock()
             calls = 0
 
-            async def send(content):
+            async def send(content, **kwargs):
                 nonlocal calls
                 calls += 1
                 if (calls == 1 and santa.id in failing_probe) or (
@@ -112,7 +122,12 @@ class GenerateTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(texts), 2)
             self.assertNotIn(santa.display_name, texts[1])
             self.assertIn(GUILD_NAME, texts[1])
-            receivers += [s.id for s in santas if f"**{s.display_name}**" in texts[1]]
+            receiver = next(s for s in santas if f"**{s.display_name}**" in texts[1])
+            receivers.append(receiver.id)
+            view = dms[santa.id].send.await_args_list[1].kwargs["view"]
+            self.assertEqual(
+                [item.custom_id for item in view.children], [f"wishlist:{receiver.id}"]
+            )
         self.assertCountEqual(receivers, [s.id for s in santas])
 
     async def test_probe_failure_stops_before_assignments(self):

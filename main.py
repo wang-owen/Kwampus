@@ -12,7 +12,7 @@ def main():
     if not token:
         sys.exit("ERROR: TOKEN is not set. Add it to your .env file.")
 
-    Kwampus().run(token)
+    Kwampus(db_path=os.environ.get("DATABASE_PATH", "kwampus.db")).run(token)
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ import discord
 from discord.ext import commands
 from discord.utils import escape_markdown
 
+from cogs.wishlist import wishlist_view
 from santa import assign_pairs, parse_timezone, split_message
 
 ROLE_NAME = "Secret Santa"
@@ -15,6 +16,7 @@ ROLE_PERMISSION_ERROR = (
     f'I can\'t manage the "{ROLE_NAME}" role. Make sure I have Manage Roles '
     "and my role is above it."
 )
+WISHLIST_HINT = "-# Stuck for ideas? Peek at their wishlist below."
 
 
 def require_guild(ctx: commands.Context) -> discord.Guild:
@@ -78,7 +80,10 @@ class SecretSanta(commands.Cog):
         except discord.Forbidden:
             await ctx.send(ROLE_PERMISSION_ERROR)
         else:
-            await ctx.send(f"🎅 <@{author.id}> joined Secret Santa!")
+            await ctx.send(
+                f"🎅 <@{author.id}> joined Secret Santa! "
+                "Add gift ideas with `!wishlist add` in a DM with me."
+            )
 
     @commands.command()
     async def leave(self, ctx: commands.Context):
@@ -253,7 +258,8 @@ class SecretSanta(commands.Cog):
                 await dm.send(
                     "## 🎁 Your Secret Santa match\n"
                     f"You're getting a gift for **{escape_markdown(assigned_to.display_name)}** "
-                    f"(@{escape_markdown(assigned_to.name)}) in {server}!"
+                    f"(@{escape_markdown(assigned_to.name)}) in {server}!\n{WISHLIST_HINT}",
+                    view=wishlist_view(assigned_to.id),
                 )
             except discord.HTTPException:
                 failed.append(santa)
